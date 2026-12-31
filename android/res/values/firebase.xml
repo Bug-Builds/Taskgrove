@@ -1,0 +1,6 @@
+<resources>
+ <string name="google_app_id" translatable="false">1:63233825578:android:88e5e42126852518c11c53</string>
+ <string name="google_api_key" translatable="false">AIzaSyDKnfabpsDjADN0wxToE_GHRCwxX_Ui9yk</string>
+ <string name="project_id" translatable="false">taskgrove</string>
+ <string name="firebase_database_url" translatable="false">https://taskgrove-default-rtdb.firebaseio.com</string>
+</resources>
