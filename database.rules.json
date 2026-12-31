@@ -65,6 +65,46 @@
         "activity": {
           "$key": {
             ".write": "auth != null && root.child('rooms').child($id).child('members').child(auth.uid).exists() && !data.exists() && newData.child('actor').val() === auth.uid && newData.child('text').isString() && newData.child('at').isNumber()"
+          },
+          ".indexOn": [
+            "at"
+          ]
+        }
+      }
+    },
+    "privateBoards": {
+      "$id": {
+        "$group": {
+          ".read": "auth != null && root.child('rooms').child($id).child('members').child(auth.uid).exists() && root.child('rooms').child($id).child('groups').child($group).child('private').val() === true && root.child('rooms').child($id).child('groups').child($group).child('people').child(auth.uid).val() === true",
+          "automations": {
+            ".write": "auth != null && root.child('rooms').child($id).child('members').child(auth.uid).exists() && root.child('rooms').child($id).child('groups').child($group).child('private').val() === true && root.child('rooms').child($id).child('groups').child($group).child('people').child(auth.uid).val() === true && root.child('rooms').child($id).child('owner').val() === auth.uid"
+          },
+          "projects": {
+            "$key": {
+              ".write": "auth != null && root.child('rooms').child($id).child('members').child(auth.uid).exists() && root.child('rooms').child($id).child('groups').child($group).child('private').val() === true && root.child('rooms').child($id).child('groups').child($group).child('people').child(auth.uid).val() === true",
+              ".validate": "newData.isString() && newData.val().length <= 70"
+            }
+          },
+          "tasks": {
+            "$key": {
+              ".write": "auth != null && root.child('rooms').child($id).child('members').child(auth.uid).exists() && root.child('rooms').child($id).child('groups').child($group).child('private').val() === true && root.child('rooms').child($id).child('groups').child($group).child('people').child(auth.uid).val() === true",
+              ".validate": "newData.child('name').isString() && newData.child('project').isString() && newData.child('s').isNumber() && newData.child('p').isNumber() && newData.child('t').isNumber()"
+            }
+          },
+          "comments": {
+            "$task": {
+              "$key": {
+                ".write": "auth != null && root.child('rooms').child($id).child('members').child(auth.uid).exists() && root.child('rooms').child($id).child('groups').child($group).child('private').val() === true && root.child('rooms').child($id).child('groups').child($group).child('people').child(auth.uid).val() === true && !data.exists() && newData.child('actor').val() === auth.uid && newData.child('text').isString() && newData.child('text').val().length <= 2000"
+              }
+            }
+          },
+          "activity": {
+            "$key": {
+              ".write": "auth != null && root.child('rooms').child($id).child('members').child(auth.uid).exists() && root.child('rooms').child($id).child('groups').child($group).child('private').val() === true && root.child('rooms').child($id).child('groups').child($group).child('people').child(auth.uid).val() === true && !data.exists() && newData.child('actor').val() === auth.uid && newData.child('text').isString() && newData.child('at').isNumber()"
+            },
+            ".indexOn": [
+              "at"
+            ]
           }
         }
       }
