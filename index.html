@@ -4,12 +4,15 @@
 @media(max-width:1160px){.board{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:900px){aside{display:none}.open aside,.open #menu{display:flex}.open #shade{display:block;position:fixed;inset:0;z-index:3}#menu{display:flex;padding:6px}main{margin:0}.list .tag{display:none}}
 @media(max-width:620px){header{gap:7px;padding:11px 14px}header .crumb,.wide{display:none}header label{flex:1;width:auto}header input{font-size:16px}.content{padding:14px}.hero{padding:19px 16px}.hero:after{background:linear-gradient(90deg,#e0efe4 0%,#e0efe4cd 50%,transparent)}h1{max-width:85%}.bar{width:70px}.board{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:12px;align-items:flex-start;padding-bottom:24px}.col{flex:0 0 85%;scroll-snap-align:start}.board:after{content:'';flex:0 0 12%}nav{gap:9px;margin:9px 0 13px}nav button{font-size:13px;gap:4px}nav svg{display:none}nav select{max-width:99px}.list article{flex-wrap:wrap;gap:6px}.list h3{flex-basis:74%}.list footer{margin-left:auto}.calendar>div{padding:1px;min-height:70px}.calendar button{font-size:11px}.calendar b{font-size:11px}form input,form select,textarea{font-size:16px}dialog{padding:18px}article{padding:14px}.cover{height:128px}}
+
+.side .brand{margin-bottom:16px}.side button{padding:8px 10px;margin:2px 0}.side .cap{margin-top:15px}.side .switcher{background:#f1f5f2;padding:9px;font-weight:600;margin-bottom:12px}.tile,.badge{background:#19684e;color:white;border-radius:8px;padding:3px 8px}.badge{margin-left:auto;font-size:12px}.badge:empty,.meta:empty{display:none}.line,.full,.member,.meta,.meta small{display:flex;align-items:center;gap:8px}.line,.full{width:100%;margin:7px 0}.line{text-align:left;justify-content:flex-start;padding:11px 4px;border-bottom:1px solid var(--line);border-radius:0;overflow-wrap:anywhere}.line button{padding:7px 5px;color:var(--green);justify-content:start;overflow-wrap:anywhere}.member input{width:auto;accent-color:#17654e}.meta{margin-top:9px;flex-wrap:wrap}.meta small{border-radius:6px;padding:2px 6px;background:#edf3ef;gap:4px}.meta svg{width:14px}.invite,.note{background:#eef5f0;border-radius:12px;padding:14px;margin:12px 0;overflow-wrap:anywhere}.note{font-size:13px;white-space:pre-wrap}.unread{display:inline-block;border-radius:50%;background:#23946a;width:8px;height:8px;margin-right:6px}.discussion{margin:14px 0}.discussion .row{margin-top:10px}#conversation{max-height:210px;overflow:auto}dialog{max-height:92dvh;width:min(510px,94vw)}.feed{font-weight:400}.feed:disabled{cursor:default}.feed small{display:block;margin-top:5px}.groupchip{background:#e0efe7;margin:10px 0;max-width:100%;overflow-wrap:anywhere}#alerts{position:relative;padding:6px}#alerts .badge{position:absolute;right:-5px;top:-6px;padding:0 4px;font-size:10px}.switcher .grow{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.side a{margin-top:20px}
+@media(max-width:620px){header{gap:4px;padding:10px}header label{padding:2px 5px}header .primary{padding:9px 10px}.list .meta{order:4}.row label{overflow:hidden}.side button{min-height:39px}.row .grow{min-width:0}.line{flex-wrap:wrap}dialog h2{font-size:20px}}
 </style></head><body><div id="shade" onclick="menu(false)"></div><aside class="side" id="side"></aside>
-<main><header><button id="menu" aria-label="Menu" onclick="menu(true)">☰</button><span class="crumb muted">Workspace　 /</span><b class="crumb grow">Projects</b><label class="row"><span id="lens"></span><input type="search" id="search" placeholder="Search tasks" oninput="render()"></label><button class="primary" onclick="edit()">＋ Add task</button><button id="profile" class="avatar" onclick="account()" aria-label="Account">G</button></header>
+<main><header><button id="menu" aria-label="Menu" onclick="menu(true)">☰</button><span class="crumb muted">Workspace　 /</span><b class="crumb grow">Projects</b><label class="row"><span id="lens"></span><input type="search" id="search" placeholder="Search tasks" oninput="render()"></label><button class="primary" onclick="edit()">＋ Add task</button><button id="alerts" aria-label="Notifications" onclick="inbox()"></button><button id="profile"  class="avatar" onclick="account()" aria-label="Account">G</button></header>
 <div class="content"><section class="hero"><svg viewBox="0 0 1000 160" preserveAspectRatio="xMaxYMid slice" id="art"></svg><div id="title"></div></section>
-<nav id="tabs"></nav><div id="tasks"></div></div></main><dialog id="modal"></dialog><div id="toast" role="status" hidden></div><script>
+<div id="groupchip"></div><nav id="tabs"></nav><div id="tasks"></div></div></main><dialog id="modal"></dialog><div id="toast" role="status" hidden></div><script src="teams.js"></script><script>
 const $=id=>document.getElementById(id),esc=v=>String(v??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),uid=()=>crypto.randomUUID(),iso=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-'),day=n=>{let d=new Date();d.setDate(d.getDate()+n);return iso(d)}
-const icons={Board:'M3 4h7v16H3zM14 4h7v10h-7z',List:'M4 5h1m4 0h12M4 12h1m4 0h12M4 19h1m4 0h12',Calendar:'M4 5h16v16H4zM8 3v4m8-4v4M4 10h16',search:'M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0M16 16l6 6',all:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',check:'M21 12a9 9 0 1 1-9-9M8 11l4 4 9-11',pen:'M4 16L17 3l4 4L8 20l-5 1zM14 6l4 4',phone:'M6 2h12v20H6zM11 19h2',plus:'M5 12h14M12 5v14',flag:'M5 21V4q4-2 8 0t7 0v10q-3 2-7 0t-8 0'}
+const icons={people:'M14 20v-2a6 6 0 0 0-12 0v2M12 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0M16 4q6 3 0 7m1 2q5 1 5 7',bell:'M5 10a7 7 0 0 1 14 0v4l2 4H3l2-4ZM10 21h4',bolt:'M14 2L4 14h7l-1 8 10-13h-7z',chat:'M3 4h18v13H9l-6 4z',Board:'M3 4h7v16H3zM14 4h7v10h-7z',List:'M4 5h1m4 0h12M4 12h1m4 0h12M4 19h1m4 0h12',Calendar:'M4 5h16v16H4zM8 3v4m8-4v4M4 10h16',search:'M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0M16 16l6 6',all:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',check:'M21 12a9 9 0 1 1-9-9M8 11l4 4 9-11',pen:'M4 16L17 3l4 4L8 20l-5 1zM14 6l4 4',phone:'M6 2h12v20H6zM11 19h2',plus:'M5 12h14M12 5v14',flag:'M5 21V4q4-2 8 0t7 0v10q-3 2-7 0t-8 0'}
 const icon=k=>`<svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${icons[k]}"/></svg>`
 $('lens').innerHTML=icon('search')
 let forest='<rect width="1000" height="160" fill="#dfebde"/><circle cx="818" cy="61" r="40" fill="#ffcb80"/><path fill="#aecfba" d="M330 160L540 66 596 77 694 28 835 95 929 38 1000 71V160"/>'
@@ -27,25 +30,20 @@ const localKey='taskgrove.v1',guest=()=>JSON.parse(localStorage.getItem(localKey
 let data=guest(),project='a',view='Board',filter='',month=new Date(),user=null,cloud=null,stop=null,ready=true,drag,timeout
 function toast(msg){clearTimeout(timeout);$('toast').textContent=msg;$('toast').hidden=false;timeout=setTimeout(()=>$('toast').hidden=true,4000)}
 function menu(open){document.body.classList.toggle('open',open)}
-function go(k){project=k;filter='';$('search').value='';menu(false);render()}
-function change(path,value){
-if(!ready)return toast('Wait for your workspace to load')
-const [type,key]=path.split('/')
-if(value===null)delete data[type][key];else data[type][key]=value
-if(user)cloud.child(path).set(value).catch(e=>toast('Sync failed. '+e.message))
-else localStorage.setItem(localKey,JSON.stringify(data))
-render()}
+function go(k){groupFilter='';project=k;filter='';$('search').value='';menu(false);render()}
 function initials(n){return esc(n.trim().split(/\s+/).slice(0,2).map(x=>x[0]).join('').toUpperCase())}
 function render(){
 let ps=Object.entries(data.projects),all=Object.entries(data.tasks)
 if(project&&!data.projects[project])project=ps[0]?.[0]||''
-let group=all.filter(([id,t])=>!project||t.project===project),done=group.filter(([,t])=>t.s===3).length
+let group=all.filter(([,t])=>(!project||t.project===project)&&(!groupFilter||t.team===groupFilter)),done=group.filter(([,t])=>t.s===3).length
 let items=group.filter(([,t])=>(!filter||pri[t.p]===filter)&&[t.name,t.notes,t.owner,tags[t.t],data.projects[t.project]].join(' ').toLowerCase().includes($('search').value.toLowerCase()))
+$('alerts').innerHTML=icon('bell')+'<span class="badge">'+(unread()||'')+'</span>'
+$('groupchip').innerHTML=groupFilter?`<button class="groupchip" onclick="selectGroup('')">${esc(data.groups?.[groupFilter]?.name||'Group')} ×</button>`:''
 $('profile').innerHTML=user?initials(user.displayName||'User'):'G'
-$('side').innerHTML=`<div class="brand row"><svg viewBox="0 0 36 36"><rect width="36" height="36" rx="11" fill="#17654e"/><path d="M7 17L15 25 29 10M9 10L15 16 21 10" stroke="#cefaab" fill="none" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Taskgrove</div>
+$('side').innerHTML=`<div class="brand row"><svg viewBox="0 0 36 36"><rect width="36" height="36" rx="11" fill="#17654e"/><path d="M7 17L15 25 29 10M9 10L15 16 21 10" stroke="#cefaab" fill="none" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Taskgrove</div>${sidebar()}
 <button class="${!project?'chosen':''}" onclick="go('')">${icon('all')} All tasks</button><button onclick="view='Calendar';month=new Date();go('')">${icon('Calendar')} My calendar</button>
 <div class="cap">Projects</div>${ps.map(([k,n],i)=>`<button class="${project===k?'chosen':''}" onclick="go('${k}')"><span class="dot" style="background:${colors[(i+2)%4]}"></span>${esc(n)}</button>`).join('')}<button onclick="projectForm()">${icon('plus')} New project</button><div class="grow"></div>
-${window.Android?'':'<a href="Taskgrove.apk" download>'+icon('phone')+' Android app</a>'}<hr>
+${window.Android?'':'<a href="Taskgrove-2.apk" download>'+icon('phone')+' Android app</a>'}<hr>
 <small style="padding:0 10px">${user?esc(user.displayName)+' · '+(ready?'Cloud workspace':'Connecting…'):'Guest · Saved on this device'}</small>
 <button class="outline" onclick="account()">${user?'Manage account':'<b style="color:#4285f4;font-size:17px">G</b> Sign in with Google'}</button>`
 $('title').innerHTML=`<div class="row" style="font-size:12px;font-weight:600">${project?'Project':'Workspace'} ${project?'<button aria-label="Rename project" style="padding:4px" onclick="projectForm(true)">'+icon('pen')+'</button>':''}</div><h1>${esc(project?data.projects[project]:'All tasks')}</h1><div class="row" style="font-size:13px"><div class="bar"><div style="width:${100*done/(group.length||1)}%"></div></div>${done} of ${group.length} complete</div>`
@@ -57,7 +55,7 @@ return `<section class="col" ondragover="event.preventDefault();this.classList.a
 function move(id,s){if(data.tasks[id])change('tasks/'+id,{...data.tasks[id],s})}
 function cover(n){return n?`<svg class="cover" viewBox="0 0 280 120" preserveAspectRatio="xMidYMid slice">${n===1?'<rect width="280" height="120" fill="#ffb486"/><circle cx="197" cy="48" r="33" fill="#ffedaf"/><path d="M0 40Q70 12 130 79T280 53V120H0" fill="#f16646"/><path d="M0 107Q56 55 129 93T280 44V120H0" fill="#9b3941"/><path d="M0 105Q52 65 139 110L225 120H0" fill="#502a40"/><text x="22" y="39" font-family="Georgia" font-size="34" letter-spacing="-2" fill="#49283e">Solstice</text>':'<rect width="280" height="120" fill="#d0c0fb"/><circle cx="214" cy="60" r="63" fill="#8974d4"/><circle cx="214" cy="60" r="30" fill="#e5ff98"/><path d="M151 0v120H90Q95 30 151 0" fill="#443481"/><text x="15" y="83" font-family="Georgia" font-size="64" fill="#30275e">Aa</text>'}</svg>`:''}
 function card([id,t]){let date=t.date===day(0)?'Today':t.date===day(1)?'Tomorrow':t.date?new Date(t.date+'T12:00').toLocaleDateString('en-US',{month:'short',day:'numeric'}):'No date'
-return `<article tabindex="0" role="button" draggable="true" ondragstart="drag='${id}'" ondragend="drag=null" onclick="edit('${id}')" onkeydown="if(event.key==='Enter')this.click()">${cover(t.art)}<div class="row"><span class="tag" style="background:${tints[t.t]};color:${inks[t.t]}">${tags[t.t]}</span><span class="grow"></span><span title="${pri[t.p]} priority" style="color:${['#63998a','#df9834','#de6151'][t.p]}">${icon('flag')}</span></div><h3>${esc(t.name)}</h3>${!project?'<small>'+esc(data.projects[t.project])+'</small>':''}<p>${esc(t.notes)}</p>${view==='List'?states[t.s]:''}<footer>${icon(t.s===3?'check':'Calendar')}<span style="color:${t.s<3&&t.date&&t.date<=day(0)?'#b94836':'inherit'}">${date}</span><span class="grow"></span>${t.owner?`<span title="${esc(t.owner)}" class="avatar" style="background:${tints[t.owner.charCodeAt(0)%5]}">${initials(t.owner)}</span>`:''}</footer></article>`}
+return `<article tabindex="0" role="button" draggable="true" ondragstart="drag='${id}'" ondragend="drag=null" onclick="edit('${id}')" onkeydown="if(event.key==='Enter')this.click()">${cover(t.art)}<div class="row"><span class="tag" style="background:${tints[t.t]};color:${inks[t.t]}">${tags[t.t]}</span><span class="grow"></span><span title="${pri[t.p]} priority" style="color:${['#63998a','#df9834','#de6151'][t.p]}">${icon('flag')}</span></div><h3>${esc(t.name)}</h3>${!project?'<small>'+esc(data.projects[t.project])+'</small>':''}<p>${esc(t.notes)}</p>${taskInfo(id,t)}${view==='List'?states[t.s]:''}<footer>${icon(t.s===3?'check':'Calendar')}<span style="color:${t.s<3&&t.date&&t.date<=day(0)?'#b94836':'inherit'}">${date}</span><span class="grow"></span>${t.owner?`<span title="${esc(t.owner)}" class="avatar" style="background:${tints[t.owner.charCodeAt(0)%5]}">${initials(t.owner)}</span>`:''}</footer></article>`}
 function shift(n){month=new Date(month.getFullYear(),month.getMonth()+n,1);render()}
 function calendar(items){
 let y=month.getFullYear(),m=month.getMonth(),pad=new Date(y,m,1).getDay()
@@ -67,19 +65,19 @@ return `<div><button class="${d===day(0)?'today':''}" onclick="edit('',0,'${d}')
 
 const modal=$('modal')
 function form(title,body,save,caption='Save changes',extra=''){
-menu(false);modal.innerHTML=`<form><div class="row"><h2 class="grow">${title}</h2><button type="button" aria-label="Close" onclick="modal.close()">✕</button></div>${body}<div class="row">${extra}<div class="grow"></div><button type="button" onclick="modal.close()">Cancel</button><button class="primary">${caption}</button></div></form>`
+panel='';thread='';menu(false);modal.innerHTML=`<form><div class="row"><h2 class="grow">${title}</h2><button type="button" aria-label="Close" onclick="modal.close()">✕</button></div>${body}<div class="row">${extra}<div class="grow"></div><button type="button" onclick="modal.close()">Cancel</button><button class="primary">${caption}</button></div></form>`
 modal.querySelector('form').onsubmit=e=>{e.preventDefault();let values=Object.fromEntries(new FormData(e.target));if(values.name!==undefined&&!values.name.trim())return;modal.close();save(values)}
 modal.showModal()}
 function projectForm(rename=false){let id=rename?project:uid()
 form(rename?'Rename project':'New project',`<label>Project name<input name="name" required maxlength="70" autofocus value="${rename?esc(data.projects[id]):''}"></label>`,v=>{change('projects/'+id,v.name.trim());go(id)},rename?'Save':'Create project')}
 function pick(label,k,opts,value){return `<label>${label}<select name="${k}">${Object.entries(opts).map(([key,n])=>`<option value="${key}" ${key==value?'selected':''}>${esc(n)}</option>`).join('')}</select></label>`}
 function edit(id='',s=0,date=day(0)){
-if(!Object.keys(data.projects).length)return projectForm()
+if(!ready)return toast('Connecting…');if(!Object.keys(data.projects).length)return projectForm()
 let t=data.tasks[id]||{project:project||Object.keys(data.projects)[0],date,s,p:1,t:4}
-form(id?'Edit task':'New task',`<label>Task name<input required autofocus name="name" maxlength="160" value="${esc(t.name)}" placeholder="What needs doing?"></label>${pick('Project','project',data.projects,t.project)}<div class="row">${pick('Status','s',states,t.s)}${pick('Priority','p',pri,t.p)}</div><div class="row"><label>Due date<input type="date" name="date" value="${esc(t.date)}"></label>${pick('Category','t',tags,t.t)}</div><label>Assignee<input name="owner" maxlength="60" placeholder="Name" value="${esc(t.owner)}"></label><label>Notes<textarea rows="3" maxlength="3500" name="notes">${esc(t.notes)}</textarea></label>`,v=>{for(let k of ['s','p','t'])v[k]=+v[k];change('tasks/'+(id||uid()),{...t,...v});toast(id?'Task saved':'Task created')},id?'Save':'Create task',id?`<button type="button" style="color:#ba4436" onclick="removeTask('${id}')">Delete</button>`:'')}
+form(id?'Edit task':'New task',`<label>Task name<input required autofocus name="name" maxlength="160" value="${esc(t.name)}" placeholder="What needs doing?"></label>${pick('Project','project',data.projects,t.project)}<div class="row">${pick('Status','s',states,t.s)}${pick('Priority','p',pri,t.p)}</div><div class="row"><label>Due date<input type="date" name="date" value="${esc(t.date)}"></label>${pick('Category','t',tags,t.t)}</div>${assignment(t)}<label>Notes<textarea rows="3" maxlength="3500" name="notes">${esc(t.notes)}</textarea></label>${discussion(id)}`,v=>{if(room)v.owner=data.members[v.assignee]||'';if(id&&!data.tasks[id])return toast('Task was removed');for(let k of ['s','p','t'])v[k]=+v[k];change('tasks/'+(id||uid()),{...t,...v})},id?'Save':'Create task',id?`<button type="button" style="color:#ba4436" onclick="removeTask('${id}')">Delete</button>`:'');thread=id}
 function removeTask(id){modal.close();form('Delete task?',`<p>${esc(data.tasks[id].name)}</p>`,()=>change('tasks/'+id,null),'Delete')}
 function account(){
-if(user)form('Your account',`<p>${esc(user.email)}</p><p>Projects sync privately to your Google-linked workspace. Assignee names are labels and do not send invites.</p>`,()=>firebase.auth().signOut(),'Sign out')
+if(user)form('Your account',`<p>${esc(user.email)}</p><p>Your personal workspace is private. Shared workspaces sync with their members. Invitations appear in the Inbox.</p>`,()=>firebase.auth().signOut(),'Sign out')
 else form('Sign in to Taskgrove','<p>Keep your projects in sync across devices. Your guest board stays separate on this device.</p>',login,'Continue with Google')}
 render()
 </script>
@@ -94,21 +92,6 @@ firebase.auth().signInWithPopup(new firebase.auth.GoogleAuthProvider()).catch(e=
 function nativeResult(token){if(!token)return toast('Sign-in cancelled or unavailable. Check your Google account.');firebase.auth().signInWithCredential(firebase.auth.GoogleAuthProvider.credential(token)).catch(e=>toast(e.code))}
 if(window.firebase&&firebase.auth&&firebase.database){
 firebase.initializeApp({apiKey:'AIzaSyDKnfabpsDjADN0wxToE_GHRCwxX_Ui9yk',authDomain:'taskgrove.firebaseapp.com',projectId:'taskgrove',appId:'1:63233825578:web:f1227000bea64bedc11c53',databaseURL:'https://taskgrove-default-rtdb.firebaseio.com'})
-firebase.auth().onAuthStateChanged(u=>{
-if(stop)stop()
-user=u;ready=!u;modal.close()
-if(!u){data=guest();go(Object.keys(data.projects)[0]||'');return}
-data={projects:{},tasks:{}};go('')
-cloud=firebase.database().ref('workspaces/'+u.uid)
-const read=snap=>{
-if(!snap.exists()){cloud.child('projects/inbox').set('My first project').catch(e=>toast(e.message));return}
-const val=snap.val()
-if(!val.projects)return
-data={projects:val.projects,tasks:val.tasks||{}}
-if(!ready)project=Object.keys(data.projects)[0]
-ready=true;render()}
-cloud.on('value',read,e=>toast(e.message))
-stop=()=>cloud.off('value',read)
-})
+firebase.auth().onAuthStateChanged(connect)
 }
 </script></body></html>
