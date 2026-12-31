@@ -1,0 +1,24 @@
+plugins { id 'com.android.application' version '9.4.0' }
+android {
+ namespace 'io.github.bugbuilds.taskgrove'
+ compileSdk 37
+ defaultConfig {
+  applicationId 'io.github.bugbuilds.taskgrove'
+  minSdk 26
+  targetSdk 36
+  versionCode 1
+  versionName '1.0'
+ }
+ sourceSets.main { manifest.srcFile 'AndroidManifest.xml'; java.srcDirs=['java']; res.srcDirs=['res']; assets.srcDirs=['web'] }
+}
+tasks.register('copySite',Copy){from '../index.html'; into 'web'}
+preBuild.dependsOn copySite
+dependencies {
+ implementation 'androidx.credentials:credentials:1.5.0'
+ implementation 'androidx.credentials:credentials-play-services-auth:1.5.0'
+ implementation 'com.google.android.libraries.identity.googleid:googleid:1.1.1'
+}
+tasks.named('copySite') {
+ filteringCharset='UTF-8'
+ filter { line -> line.replace('<script>', '''<script>window.Android={signIn:()=>location.href="taskgrove://signin"};''') }
+}
