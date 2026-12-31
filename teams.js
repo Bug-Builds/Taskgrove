@@ -1,0 +1,236 @@
+// Personal data remains separate from shared rooms. All IDs inserted into handlers are filtered.
+let room='',profile={},requests={},groupFilter='',panel='',thread='',live=[],seen=0
+const entries=o=>Object.entries(o||{}).filter(([k])=>/^[a-zA-Z0-9_-]{1,128}$/.test(k)&&!Object.hasOwn(Object.prototype,k))
+const mine=()=>!room||data.owner===user?.uid
+const emailKey=s=>s.toLowerCase().replaceAll('.',',')
+const who=()=>user?.uid||'guest'
+const db=()=>firebase.database()
+const stamp=()=>user?firebase.database.ServerValue.TIMESTAMP:Date.now()
+const actorName=id=>data.members?.[id]||(!room?'You':'Former member')
+const timeLabel=at=>new Date(Number(at)).toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})
+const safeMap=o=>Object.fromEntries(entries(o))
+function clean(raw){
+ const d={...raw,projects:safeMap(raw.projects),tasks:{},groups:safeMap(raw.groups),automations:safeMap(raw.automations),members:safeMap(raw.members)}
+ for(const [id,t] of entries(raw.tasks)){
+ if(!t||typeof t.name!=='string'||typeof t.project!=='string'||!Object.hasOwn(d.projects,t.project))continue
+ const str=x=>typeof x==='string'?x:''
+ d.tasks[id]={name:t.name,project:t.project,date:str(t.date),notes:str(t.notes),owner:str(t.owner),assignee:str(t.assignee),team:str(t.team),art:Number(t.art)||0,s:[0,1,2,3].includes(t.s)?t.s:0,t:[0,1,2,3,4].includes(t.t)?t.t:0,p:[0,1,2].includes(t.p)?t.p:1}
+ }
+ return d
+}
+function listen(path,fn){
+ const ref=db().ref(path);ref.on('value',fn,()=>toast('Unable to load your inbox'));live.push(()=>ref.off('value',fn))
+}
+function connect(u){
+ live.splice(0).forEach(unsub=>unsub());user=u;profile={};requests={}
+ if(u){
+ listen('profiles/'+u.uid,s=>{profile=s.val()||{};refresh()})
+ listen('invites/'+emailKey(u.email),s=>{requests=s.val()||{};refresh()})
+ }
+ switchRoom('')
+}
+function switchRoom(id){
+ if(stop)stop();stop=null;closePanel();room=id;groupFilter='';ready=!user;cloud=null
+ data=user?{projects:{},tasks:{}}:guest();go(Object.keys(data.projects)[0]||'')
+ if(!user)return
+ const ref=cloud=db().ref(id?'rooms/'+id:'workspaces/'+who())
+ function read(s){
+ if(ref!==cloud)return
+ if(!s.exists()&&!id){ref.child('projects/inbox').set('My first project').catch(failed);return}
+ if(!s.exists())return lost()
+ const previous=ready?events()[0]?.[0]:null
+ data=clean(s.val())
+ if(!ready)project=Object.keys(data.projects)[0]||''
+ let last=events()[0]
+ if(ready&&last&&previous!==last[0]&&last[1].actor!==who())toast(actorName(last[1].actor)+' '+last[1].text)
+ ready=true;refresh()
+ }
+ function lost(){
+ if(ref!==cloud)return
+ if(id){db().ref('profiles/'+who()+'/rooms/'+id).remove().catch(failed);switchRoom('');toast('Workspace access unavailable')}
+ else toast('Cannot open your private workspace')
+ }
+ stop=()=>ref.off('value',read);ref.on('value',read,lost)
+}
+function failed(e){toast('Could not save. '+(e.code||e.message||'Try again.'))}
+function closePanel(){modal.close();panel='';thread=''}
+function show(title,html,type=''){
+ menu(false);panel=type;thread=''
+ modal.innerHTML=`<div class="row"><h2 class="grow">${title}</h2><button aria-label="Close" onclick="closePanel()">✕</button></div>${html}`
+ if(!modal.open)modal.showModal()
+}
+function refresh(){
+ render()
+ if(!modal.open)return
+ if(panel==='inbox')inbox()
+ if(panel==='team')teamPage()
+ if(panel==='spaces')spaces()
+ if(panel==='rules')rulesPage()
+ if(thread&&$('conversation'))$('conversation').innerHTML=comments(thread)
+}
+function savePatch(patch){
+ if(!ready)return Promise.reject(Error('Please wait for the workspace'))
+ if(user)return cloud.update(patch)
+ for(const [path,value] of Object.entries(patch)){
+ let parts=path.split('/'),key=parts.pop(),o=data
+ for(const k of parts)o=o[k]??={}
+ if(value===null)delete o[key];else o[key]=value
+ }
+ localStorage.setItem(localKey,JSON.stringify(data));refresh();return Promise.resolve()
+}
+function eventPatch(text,task=''){return {['activity/'+uid()]:{text,task,actor:who(),at:stamp()}}}
+function events(){return entries(data.activity).sort((a,b)=>b[1].at-a[1].at)}
+function lastRead(){return user?profile.read?.[room||'personal']||0:data.read||0}
+function unread(){return entries(requests).length+events().filter(([,e])=>e.at>lastRead()&&e.actor!==who()).length}
+function sidebar(){
+ let count=unread(),name=room?data.name||'Connecting…':user?'Personal':'Guest workspace'
+ return `<button class="switcher" onclick="spaces()"><span class="tile">${esc(String(name).slice(0,1).toUpperCase())}</span><span class="grow">${esc(name)}</span>⌄</button>
+ <button onclick="inbox()">${icon('bell')} Inbox ${count?'<span class="badge">'+count+'</span>':''}</button>
+ <button onclick="teamPage()">${icon('people')} Teams & groups</button>
+ <button onclick="rulesPage()">${icon('bolt')} Automations</button>`
+}
+function spaces(){
+ show('Workspaces',`<p class="muted">Your personal board stays private. Each shared workspace has its own projects and members.</p>
+ <button class="line" onclick="switchRoom('')">${user?'Personal':'Guest workspace'} ${!room?'✓':''}</button>
+ ${entries(profile.rooms).map(([id,n])=>`<button class="line" onclick="switchRoom('${id}')">${esc(n)} ${room===id?'✓':''}</button>`).join('')}
+ <button class="primary full" onclick="createRoom()">＋ New shared workspace</button>
+ ${entries(requests).length?'<button class="line" onclick="inbox()">Review invitations</button>':''}`,'spaces')
+}
+function createRoom(){
+ closePanel()
+ if(!user)return account()
+ form('New shared workspace','<label>Workspace name<input name="name" maxlength="60" placeholder="Studio team" autofocus required></label><p>Invite teammates after you create the workspace. All members can see its projects and comments.</p>',async v=>{
+ const id=uid(),name=v.name.trim(),me=who()
+ try{await db().ref().update({['rooms/'+id]:{name,owner:me,members:{[me]:user.email},projects:{inbox:'Team projects'}},['profiles/'+me+'/rooms/'+id]:name});switchRoom(id);teamPage()}catch(e){failed(e)}
+ },'Create workspace')
+}
+function teamPage(){
+ const can=mine()
+ let people=entries(data.members)
+ show('Teams & groups',`${room?`<p><b>${esc(data.name)}</b> · ${people.length} members</p>
+ <p class="muted">Everyone in this workspace can view and edit all projects. Groups organize members and task assignments.</p>
+ ${can?'<button class="primary full" onclick="invite()">＋ Invite teammate</button>':''}
+ ${people.map(([id,email])=>`<div class="line"><span class="avatar">${initials(email)}</span><span class="grow">${esc(email)}</span>${id===data.owner?'<small>Owner</small>':can?`<button onclick="kick('${id}')">Remove</button>`:''}</div>`).join('')}
+ ${can?Object.values(data.pending||{}).map((e,i)=>`<div class="line"><span class="grow">${esc(e)}<br><small>Pending invitation</small></span><button onclick="cancelInvite(${i})">Revoke</button></div>`).join(''):''}`:
+ `<p>Share projects, invite teammates and manage group membership in a shared workspace.</p><button class="primary full" onclick="createRoom()">${user?'Create shared workspace':'Sign in with Google'}</button><button class="line" onclick="spaces()">Switch workspace →</button>`}
+ <div class="cap">Task groups</div>
+ ${entries(data.groups).map(([id,g])=>`<div class="line"><button class="grow" onclick="selectGroup('${id}')">${esc(g.name)} · ${Object.keys(g.people||{}).length}</button>${can?`<button onclick="groupForm('${id}')">Edit</button>`:''}</div>`).join('')}
+ ${can?'<button class="outline full" onclick="groupForm()">＋ New group</button>':''}`,'team')
+}
+function selectGroup(id){closePanel();go('');groupFilter=id;render()}
+function invite(){
+ closePanel()
+ form('Invite teammate',`<label>Google email<input name="email" type="email" required autofocus maxlength="160"></label><p>They’ll see your invitation in Taskgrove’s Inbox when they sign in with this address. No email is sent.</p>`,async v=>{
+ const email=v.email.toLowerCase().trim(),key=emailKey(email)
+ if(!/^[a-z0-9_+@,-]+$/.test(key)||Object.values(data.members).some(e=>e.toLowerCase()===email))return toast('Check the address or existing membership')
+ try{await db().ref().update({['rooms/'+room+'/pending/'+key]:email,['invites/'+key+'/'+room]:{from:user.email,name:data.name}});teamPage();toast('Invitation added to their inbox')}catch(e){failed(e)}
+ },'Invite')
+}
+function cancelInvite(i){let k=Object.keys(data.pending)[i];db().ref().update({['rooms/'+room+'/pending/'+k]:null,['invites/'+k+'/'+room]:null}).catch(failed)}
+function kick(id){
+ closePanel();form('Remove member?',`<p>${esc(data.members[id])} will lose access to this workspace.</p>`,()=>{
+ let patch={['members/'+id]:null}
+ for(const [k,g] of entries(data.groups))if(g.people?.[id])patch['groups/'+k+'/people/'+id]=null
+ savePatch(patch).then(teamPage).catch(failed)},'Remove')
+}
+function answer(id,yes){
+ const key=emailKey(user.email),me=who(),patch={['invites/'+key+'/'+id]:null,['rooms/'+id+'/pending/'+key]:null}
+ if(yes){patch['rooms/'+id+'/members/'+me]=user.email;patch['profiles/'+me+'/rooms/'+id]=requests[id].name}
+ db().ref().update(patch).then(()=>{if(yes)switchRoom(id);toast(yes?'Workspace joined':'Invitation declined')}).catch(failed)
+}
+function groupForm(id=''){
+ closePanel();let g=data.groups?.[id]||{}
+ form(id?'Edit group':'New group',`<label>Group name<input name="name" required autofocus maxlength="50" value="${esc(g.name)}" placeholder="Design"></label>${entries(data.members).map(([k,n])=>`<label class="member"><input type="checkbox" name="person_${k}" ${g.people?.[k]?'checked':''}>${esc(n)}</label>`).join('')||'<p class="muted">Use this group to organize tasks. Shared workspaces also support member lists.</p>'}`,v=>{
+ const people=Object.fromEntries(entries(data.members).filter(([k])=>v['person_'+k]).map(([k])=>[k,true]))
+ savePatch({['groups/'+(id||uid())]:{name:v.name.trim(),people}}).then(teamPage).catch(failed)
+ },'Save group',id?`<button type="button" onclick="deleteGroup('${id}')">Delete</button>`:'')
+}
+function deleteGroup(id){closePanel();form('Delete group?','<p>Tasks will stay in their projects.</p>',()=>{groupFilter='';savePatch({['groups/'+id]:null}).then(teamPage).catch(failed)},'Delete')}
+
+function inbox(){
+ const list=events(),boundary=lastRead()
+ show('Inbox',`${entries(requests).map(([id,v])=>`<section class="invite"><b>Join ${esc(v.name)}</b><p>Invited by ${esc(v.from)}. Your email will be visible to workspace members.</p><div class="row"><button class="primary" onclick="answer('${id}',true)">Accept</button><button onclick="answer('${id}',false)">Decline</button></div></section>`).join('')}
+ <div class="row"><b class="grow">${esc(data.name||'Personal')} activity</b><button onclick="markRead()">Mark all read</button></div>
+ ${list.map(([id,e])=>`<button class="line feed" ${typeof e.task==='string'&&entries(data.tasks).some(([k])=>k===e.task)?`onclick="openTask('${e.task}')"`:'disabled'}><div>${e.actor!==who()&&e.at>boundary?'<span class="unread"></span>':''}<b>${esc(actorName(e.actor))}</b> ${esc(e.text)}<br><small>${timeLabel(e.at)}</small></div></button>`).join('')||'<p class="muted">New tasks, edits and comments will appear here.</p>'}`,'inbox')
+}
+function openTask(id){closePanel();edit(id)}
+function markRead(){
+ if(user)db().ref('profiles/'+who()+'/read/'+(room||'personal')).set(stamp()).catch(failed)
+ else savePatch({read:Date.now()})
+}
+function comments(id){
+ return entries(data.comments?.[id]).sort((a,b)=>a[1].at-b[1].at).map(([,c])=>`<div class="note"><b>${esc(actorName(c.actor))}</b> <small>${timeLabel(c.at)}</small><div>${esc(c.text)}</div></div>`).join('')||'<small>Start the discussion.</small>'
+}
+function discussion(id){
+ if(!id)return ''
+ return `<section class="discussion"><b>Comments</b><div id="conversation">${comments(id)}</div><div class="row"><textarea class="grow" id="reply" rows="2" placeholder="Add a comment…" maxlength="2000"></textarea><button type="button" class="outline" onclick="postComment('${id}')">Post</button></div></section>`
+}
+function postComment(id){
+ const box=$('reply'),text=box.value.trim()
+ if(!text||!data.tasks[id])return
+ box.value=''
+ savePatch({['comments/'+id+'/'+uid()]:{text,at:stamp(),actor:who()},...eventPatch('commented on '+data.tasks[id].name+' — '+text.slice(0,100),id)}).then(()=>{if($('conversation'))$('conversation').scrollTop=$('conversation').scrollHeight}).catch(e=>{box.value=text;failed(e)})
+}
+const triggers={create:'Task created',high:'Priority becomes high',s0:'Moved to To do',s1:'Moved to In progress',s2:'Moved to In review',s3:'Moved to Done'}
+const actions={p2:'Set high priority',p1:'Set medium priority',p0:'Set low priority',s0:'Move to To do',s1:'Move to In progress',s2:'Move to In review',s3:'Move to Done',d1:'Due tomorrow',d7:'Due in 7 days'}
+function groupOptions(){return Object.fromEntries(entries(data.groups).map(([k,g])=>[k,g.name]))}
+function availableActions(){
+ return {...actions,...Object.fromEntries(entries(data.groups).map(([k,g])=>['g'+k,'Route to '+g.name])),...Object.fromEntries(entries(data.members).map(([k,n])=>['u'+k,'Assign to '+n]))}
+}
+function rulesPage(){
+ const opts=availableActions()
+ show('Automations',`<p class="muted">Rules run once when someone creates, edits or moves a task in Taskgrove. Later matching rules take precedence.</p>
+ ${mine()?'<button class="primary full" onclick="ruleForm()">＋ New rule</button>':'<p>Only the workspace owner can edit rules.</p>'}
+ ${entries(data.automations).sort((a,b)=>a[1].at-b[1].at).map(([k,r])=>`<div class="line"><div class="grow"><small>${esc(data.projects[r.project]||'All projects')} · ${r.off?'Paused':'Active'}</small><br><b>${esc(triggers[r.when])}</b><br>→ ${esc(opts[r.action]||'Target removed')}</div>${mine()?`<button onclick="toggleRule('${k}')">${r.off?'Enable':'Pause'}</button><button onclick="ruleForm('${k}')">Edit</button>`:''}</div>`).join('')||'<p class="invite">Try this rule<br><b>Priority becomes high → Due tomorrow</b></p>'}`,'rules')
+}
+function toggleRule(id){savePatch({['automations/'+id+'/off']:!data.automations[id].off}).then(rulesPage).catch(failed)}
+function ruleForm(id=''){
+ closePanel();const rule=data.automations?.[id]||{project:project,when:'high',action:'d1'}
+ form(id?'Edit rule':'New rule',pick('Apply to','project',{'':'All projects',...data.projects},rule.project)+pick('When','when',triggers,rule.when)+pick('Then','action',availableActions(),rule.action),v=>{
+ savePatch({['automations/'+(id||uid())]:{...rule,...v,at:rule.at||Date.now()}}).then(rulesPage).catch(failed)
+ },'Save rule',id?`<button type="button" onclick="closePanel();savePatch({'automations/${id}':null}).then(rulesPage).catch(failed)">Delete</button>`:'')
+}
+function automate(old,t){
+ const matches=new Set()
+ if(!old)matches.add('create')
+ if(t.p===2&&old?.p!==2)matches.add('high')
+ if(old&&old.s!==t.s)matches.add('s'+t.s)
+ const opts=availableActions(),results=[]
+ for(const [,r] of entries(data.automations).sort((a,b)=>a[1].at-b[1].at)){
+ if(r.off||r.project&&r.project!==t.project||!matches.has(r.when)||!Object.hasOwn(opts,r.action))continue
+ const key=r.action.slice(1)
+ switch(r.action[0]){
+ case 'p':t.p=Number(key);break
+ case 's':t.s=Number(key);break
+ case 'd':t.date=day(Number(key));break
+ case 'g':t.team=key;break
+ case 'u':t.assignee=key;t.owner=data.members[key];break
+ }
+ results.push(opts[r.action])
+ }
+ return results
+}
+function change(path,v){
+ const [kind,id]=path.split('/')
+ let text,task='',results=[]
+ if(kind==='tasks'){
+ task=id
+ const old=data.tasks[id]
+ if(!old&&!v)return
+ if(v)results=automate(old,v)
+ text=!v?'deleted '+old.name:!old?'created '+v.name:v.s!==old.s?'moved '+v.name+' to '+states[v.s]:'updated '+v.name
+ if(v&&v.assignee&&v.assignee!==old?.assignee)text+=' · assigned to '+v.owner
+ if(v&&v.team&&v.team!==old?.team)text+=' · '+(data.groups?.[v.team]?.name||'')
+ if(results.length)text+=' · Automated — '+results.join(', ')
+ }else text=(data.projects[id]?'renamed project to ':'created project ')+v
+ savePatch({[path]:v,...eventPatch(text,task)}).then(()=>toast(results.length?'Automated — '+results.join(', '):v?'Saved':'Task deleted')).catch(failed)
+}
+function assignment(t){
+ const field=room?pick('Assignee','assignee',{'':'Unassigned',...data.members},t.assignee):`<label>Assignee<input name="owner" maxlength="60" placeholder="Name" value="${esc(t.owner)}"></label>`
+ return `<div class="row">${field}${pick('Team group','team',{'':'No group',...groupOptions()},t.team??groupFilter)}</div>`
+}
+function taskInfo(id,t){
+ const n=entries(data.comments?.[id]).length
+ return `<div class="meta">${data.groups?.[t.team]?'<small>'+esc(data.groups[t.team].name)+'</small>':''}${n?'<small>'+icon('chat')+n+'</small>':''}</div>`
+}
+
