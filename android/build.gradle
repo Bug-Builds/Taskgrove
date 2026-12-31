@@ -6,12 +6,12 @@ android {
   applicationId 'io.github.bugbuilds.taskgrove'
   minSdk 26
   targetSdk 36
-  versionCode 1
-  versionName '1.0'
+  versionCode 2
+  versionName '2.0'
  }
  sourceSets.main { manifest.srcFile 'AndroidManifest.xml'; java.srcDirs=['java']; res.srcDirs=['res']; assets.srcDirs=['web'] }
 }
-tasks.register('copySite',Copy){from '../index.html'; into 'web'}
+tasks.register('copySite',Copy){from '../index.html','../teams.js'; into 'web'}
 preBuild.dependsOn copySite
 dependencies {
  implementation 'androidx.credentials:credentials:1.5.0'
