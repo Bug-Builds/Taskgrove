@@ -91,7 +91,7 @@ public final class MainActivity extends Activity {
                 return r.isForMainFrame();
             }
             @Override public WebResourceResponse shouldInterceptRequest(WebView v,WebResourceRequest r){
-                boolean script=HOME.replace("index.html","teams.js?v=3").equals(r.getUrl().toString());
+                boolean script=HOME.replace("index.html","teams.js?v=4").equals(r.getUrl().toString());
                 if(script || (r.isForMainFrame() && HOME.equals(r.getUrl().toString()))){
                     try {
                         return new WebResourceResponse(script?"application/javascript":"text/html","UTF-8",getAssets().open(script?"teams.js":"index.html"));
