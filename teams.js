@@ -14,7 +14,7 @@ function clean(raw){
  for(const [id,t] of entries(raw.tasks)){
  if(!t||typeof t.name!=='string'||typeof t.project!=='string'||!Object.hasOwn(d.projects,t.project))continue
  const str=x=>typeof x==='string'?x:''
- d.tasks[id]={steps:checklist(t),dep:str(t.dep),name:t.name,project:t.project,date:str(t.date),notes:str(t.notes),owner:str(t.owner),assignee:str(t.assignee),team:str(t.team),art:Number(t.art)||0,s:[0,1,2,3].includes(t.s)?t.s:0,t:[0,1,2,3,4].includes(t.t)?t.t:0,p:[0,1,2].includes(t.p)?t.p:1}
+ d.tasks[id]={...t,steps:checklist(t),dep:str(t.dep),name:t.name,project:t.project,date:str(t.date),notes:str(t.notes),owner:str(t.owner),assignee:str(t.assignee),team:str(t.team),art:Number(t.art)||0,s:[0,1,2,3].includes(t.s)?t.s:0,t:[0,1,2,3,4].includes(t.t)?t.t:0,p:[0,1,2].includes(t.p)?t.p:1}
  }
  return d
 }
@@ -57,7 +57,7 @@ function switchRoom(id){
 function failed(e){toast('Could not save. '+(e.code||e.message||'Try again.'))}
 function closePanel(){modal.close();panel='';thread=''}
 function show(title,html,type=''){
- menu(false);panel=type;thread=''
+ modal.classList.remove('drawer');menu(false);panel=type;thread=''
  modal.innerHTML=`<div class="row"><h2 class="grow">${title}</h2><button aria-label="Close" onclick="closePanel()">✕</button></div>${html}`
  if(!modal.open)modal.showModal()
 }
@@ -73,12 +73,15 @@ function refresh(){
 function savePatch(patch){
  if(!ready)return Promise.reject(Error('Please wait for the workspace'))
  if(user)return cloud.update(patch)
+ if(guestError)return Promise.reject(Error('Guest data is unavailable'))
+ const next=JSON.parse(JSON.stringify(data))
  for(const [path,value] of Object.entries(patch)){
- let parts=path.split('/'),key=parts.pop(),o=data
+ let parts=path.split('/'),key=parts.pop(),o=next
  for(const k of parts)o=o[k]??={}
  if(value===null)delete o[key];else o[key]=value
  }
- localStorage.setItem(localKey,JSON.stringify(data));refresh();return Promise.resolve()
+ try{localStorage.setItem(localKey,JSON.stringify(next))}catch{return Promise.reject(Error('Storage full. Your changes are unsaved.'))}
+ data=next;refresh();return Promise.resolve()
 }
 function eventPatch(text,task=''){return {['activity/'+uid()]:{text,task,actor:who(),at:stamp()}}}
 function events(){return entries(data.activity).sort((a,b)=>b[1].at-a[1].at)}
@@ -87,6 +90,8 @@ function unread(){return entries(requests).length+events().filter(([,e])=>e.at>l
 function sidebar(){
  let count=unread(),name=room?data.name||'Connecting…':user?'Personal':'Guest workspace'
  return `<button class="switcher" onclick="spaces()"><span class="tile">${esc(String(name).slice(0,1).toUpperCase())}</span><span class="grow">${esc(name)}</span>⌄</button>
+ <button class="${typeof home!=='undefined'&&home?'chosen':''}" onclick="page('home')">${icon('home')} Home</button>
+ <button class="${focusMode==='mine'?'chosen':''}" onclick="page('mine')">${icon('check')} My tasks</button>
  <button onclick="inbox()">${icon('bell')} Inbox ${count?'<span class="badge">'+count+'</span>':''}</button>
  <button onclick="overview()">${icon('chart')} Workload</button>
  ${groupLinks()}
@@ -234,7 +239,14 @@ function change(path,v){
  if(v&&v.team&&v.team!==old?.team)text+=' · '+(data.groups?.[v.team]?.name||'')
  if(results.length)text+=' · Automated — '+results.join(', ')
  }else text=(data.projects[id]?'renamed project to ':'created project ')+v
- savePatch({[path]:v,...eventPatch(text,task)}).then(()=>toast(results.length?'Automated — '+results.join(', '):v?'Saved':'Task deleted')).catch(failed)
+ const patch=eventPatch(text,task)
+ if(task&&data.tasks[id]&&v){
+   for(const field of ['name','s','p','date','owner','assignee','team','t','notes','project','dep','steps']){
+    if(Object.hasOwn(v,field)&&JSON.stringify(v[field])!==JSON.stringify(data.tasks[id][field]))patch[path+'/'+field]=v[field]
+   }
+   if(Object.keys(patch).length===1)return Promise.resolve(true)
+ }else patch[path]=v
+ return savePatch(patch).then(()=>{toast(results.length?'Automated — '+results.join(', '):v?'Saved':'Task deleted');return true}).catch(e=>{failed(e);return false})
 }
 function assignment(t){
  const field=room?pick('Assignee','assignee',{'':'Unassigned',...data.members},t.assignee):`<label>Assignee<input name="owner" maxlength="60" placeholder="Name" value="${esc(t.owner)}"></label>`
@@ -310,13 +322,14 @@ function myWork(mode){
  menu(false);closePanel();go('');focusMode=mode;view='List';render()
 }
 function relevant(t){
- if(focusMode==='mine')return t.assignee===who()&&t.s!==3
+ if(focusMode==='today')return t.date===day(0)&&t.s!==3
+ if(focusMode==='mine')return (!room||t.assignee===who())&&t.s!==3
  if(focusMode==='late')return t.date&&t.date<day(0)&&t.s!==3
  if(focusMode==='soon')return t.date&&t.date>=day(0)&&t.date<=day(7)&&t.s!==3
  if(focusMode==='blocked')return blocked(t)
  return true
 }
-const labels={mine:'My open tasks',late:'Overdue',soon:'Next 7 days',blocked:'Blocked'}
+const labels={today:'Today',mine:'My open tasks',late:'Overdue',soon:'Next 7 days',blocked:'Blocked'}
 function overview(){
  const list=Object.values(data.tasks)
  show('Workload',`<p class="muted">${esc(data.name||'Personal')} · ${list.filter(t=>t.s===3).length} of ${list.length} completed</p><div class="stats">${Object.entries(labels).filter(([k])=>room||k!=='mine').map(([k,n])=>{
